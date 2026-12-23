@@ -120,6 +120,8 @@
   .act:last-child { border-bottom:none; }
   .act .e { font-size:17px; }
   .act .tm { color:var(--mut); font-size:11px; display:block; margin-top:2px; }
+  .flagimg { width:18px; height:auto; vertical-align:-2px; margin-right:6px; border-radius:2px; }
+  .cflag { display:inline-flex; align-items:center; }
   .bpills { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
   .bpills button { background:var(--card); color:var(--mut); border:1px solid var(--line); padding:9px 14px; border-radius:20px; font-size:13px; font-weight:700; cursor:pointer; }
   .bpills button.active { background:var(--txt); color:var(--bg); border-color:var(--txt); }
@@ -498,8 +500,8 @@ en: {
   seasonEnds:'Season 1 ends in:', days:'days',
   liveT:'Live Stats', lsOnline:'Online now', lsBig:'Biggest claim', lsTodayV:'Today visitors', lsAllV:'All-time visitors',
   actT:'⚡ Live Activity',
-  actWin:(w,h,b,a,link,id)=>`<b>${w}</b> made <b><a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a></b> #1 on the ${b} board — ${fmtMoney(a)}!`,
-  actBid:(w,b,a,h,link,id)=>`<b>${w}</b> claim ${fmtMoney(a)} on the ${b} board (<a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a>)`,
+  actWin:(w,h,b,a,link,id)=>`<b>${w}</b>&nbsp;made <b><a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a></b> #1 on the ${b} board — ${fmtMoney(a)}!`,
+  actBid:(w,b,a,h,link,id)=>`<b>${w}</b>&nbsp;claim ${fmtMoney(a)} on the ${b} board (<a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a>)`,
   actEmpty:'No activity yet — place the first claim! 🚀',
   stBoards:'Boards', stPool:'Total Claims', stBidders:'Total Challengers',
   timeAll:'🕰️ All Time', timeToday:'📅 Today',
@@ -586,8 +588,8 @@ ru: {
   seasonEnds:'Season 1 khatam hone me:', days:'din',
   liveT:'Live Stats', lsOnline:'Online now', lsBig:'Biggest claim', lsTodayV:'Today visitors', lsAllV:'All-time visitors',
   actT:'⚡ Live Activity',
-  actWin:(w,h,b,a,link,id)=>`<b>${w}</b> ne <b><a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a></b> ko ${b} board par #1 bana diya — ${fmtMoney(a)}!`,
-  actBid:(w,b,a,h,link,id)=>`<b>${w}</b> ne ${b} board par ${fmtMoney(a)} ki claim lagai (<a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a>)`,
+  actWin:(w,h,b,a,link,id)=>`<b>${w}</b>&nbsp;ne <b><a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a></b> ko ${b} board par #1 bana diya — ${fmtMoney(a)}!`,
+  actBid:(w,b,a,h,link,id)=>`<b>${w}</b>&nbsp;ne ${b} board par ${fmtMoney(a)} ki claim lagai (<a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a>)`,
   actEmpty:'Abhi koi activity nahi — pehli claim lagao! 🚀',
   stBoards:'Boards', stPool:'Total Claims', stBidders:'Total Challengers',
   timeAll:'🕰️ All Time', timeToday:'📅 Today',
@@ -679,10 +681,10 @@ function applyLang() {
     if (typeof v === 'string') el.innerHTML = v;
   });
   const bdPh = document.getElementById('bidDesc'); if (bdPh) bdPh.placeholder = t('fDescPh');
-  document.querySelectorAll('nav button').forEach(b => { const ic = NAV_ICONS[b.dataset.p]; if (ic) b.innerHTML = ic + '<span>' + b.innerHTML + '</span>'; });
-  const fb = document.querySelector('[data-i18n="fanBtn"]'); if (fb) fb.innerHTML = IC.star + '<span>' + fb.innerHTML + '</span>';
+  document.querySelectorAll('nav button').forEach(b => { const ic = NAV_ICONS[b.dataset.p]; if (ic && !b.querySelector('svg')) b.innerHTML = ic + '<span>' + b.textContent + '</span>'; else if (ic) { const sp = b.querySelector('span'); if (sp) sp.textContent = LANG[lang][b.dataset.i18n] || sp.textContent; } });
+  const fb = document.querySelector('[data-i18n="fanBtn"]'); if (fb && !fb.querySelector('svg')) fb.innerHTML = IC.star + '<span>' + fb.textContent + '</span>'; else if (fb) { const sp = fb.querySelector('span'); if (sp) sp.textContent = LANG[lang].fanBtn || sp.textContent; }
   document.getElementById('langBtn').textContent = lang === 'ru' ? 'EN' : 'UR';
-  renderRules(); renderFaq(); renderDocs(); renderHome(); renderBoard(cur); renderFans(); renderAll();
+  renderRules(); renderFaq(); renderDocs(); renderHome(); renderBoard(cur); renderFans(); renderAll(); renderCountries(); renderHof();
   renderCurBtn(); updBidInfo(); renderPayments();
   tick(); // refresh countdown unit (days/din) immediately on language switch
 }
