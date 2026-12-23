@@ -362,6 +362,7 @@
     <input id="bidHandle" placeholder="@yourhandle">
     <label data-i18n="fLink">Profile ka link <span class="req">*</span></label>
     <input id="bidLink" placeholder="e.g: https://yourprofile.com">
+    <div class="note" id="syncNote" data-i18n="syncHint" style="margin:4px 0 8px">Link paste karo — board, handle, naam aur pic khud bhar jayenge. Badalna chaho to badal sakte ho.</div>
     <div id="restrictedWarn" data-i18n="restrictedMsg" style="display:none;background:#fdecec;border:1.5px solid #e5484d;color:#b42318;border-radius:10px;padding:9px 12px;font-weight:700;font-size:13.5px;margin:-2px 0 10px">⛔ Restricted — claims are not allowed for adult, gambling, weapons or scam/Ponzi websites and apps.</div>
     <label id="amtLabel">Claim amount (Rs) — min Rs 280 <span class="req">*</span></label>
     <input id="bidAmt" type="number" min="280" value="280">
@@ -501,6 +502,7 @@ en: {
   heroCheap:(b,a)=>`🔥 Cheapest #1 right now: ${fmtMoney(a)} on ${b}!`,
   seasonEnds:'Season 1 ends in:', days:'days',
   liveT:'Live Stats', lsOnline:'Online now', lsBig:'Biggest claim', lsTodayV:'Today visitors', lsAllV:'All-time visitors',
+  syncHint:'Paste your profile link — board, handle, name and photo will fill in automatically. You can change anything.', syncDone:'✅ Filled from your link — check it, change anything you like.', syncPicFail:'Board, handle and name filled. Photo could not be fetched — please choose it yourself.',
   actT:'⚡ Live Activity',
   actWin:(w,h,b,a,link,id)=>`<b>${w}</b>&nbsp;made <b><a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a></b> #1 on the ${b} board — ${fmtMoney(a)}!`,
   actBid:(w,b,a,h,link,id)=>`<b>${w}</b>&nbsp;claim ${fmtMoney(a)} on the ${b} board (<a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a>)`,
@@ -589,6 +591,7 @@ ru: {
   heroCheap:(b,a)=>`🔥 Sab se sasta #1 abhi: ${fmtMoney(a)} — ${b} par!`,
   seasonEnds:'Season 1 khatam hone me:', days:'din',
   liveT:'Live Stats', lsOnline:'Online now', lsBig:'Biggest claim', lsTodayV:'Today visitors', lsAllV:'All-time visitors',
+  syncHint:'Link paste karo — board, handle, naam aur pic khud bhar jayenge. Badalna chaho to badal sakte ho.', syncDone:'✅ Link se bhar gaya hai — dekh lo, jo badalna hai badal lo.', syncPicFail:'Board, handle aur naam bhar gaya. Pic nahi aa saki — pic khud chun lo.',
   actT:'⚡ Live Activity',
   actWin:(w,h,b,a,link,id)=>`<b>${w}</b>&nbsp;ne <b><a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a></b> ko ${b} board par #1 bana diya — ${fmtMoney(a)}!`,
   actBid:(w,b,a,h,link,id)=>`<b>${w}</b>&nbsp;ne ${b} board par ${fmtMoney(a)} ki claim lagai (<a href="${link}" target="_blank" onclick="countClick('${id}')">${h}</a>)`,
@@ -1449,6 +1452,71 @@ function validateRestricted() {
   return !hit;
 }
 ['bidLink','bidHandle'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', validateRestricted); });
+// ===== Link paste -> auto board/handle/name/photo (sab change ho sakta hai) =====
+const SYNC_HOSTS = [
+  ['tiktok','tiktok.com'],['instagram','instagram.com'],['facebook','facebook.com'],['facebook','fb.com'],
+  ['youtube','youtube.com'],['youtube','youtu.be'],['twitter','x.com'],['twitter','twitter.com'],
+  ['snapchat','snapchat.com'],['linkedin','linkedin.com'],['threads','threads.net'],['threads','threads.com']
+];
+function syncHandleFrom(board, u) {
+  const seg = u.pathname.split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch(e){ return x; } });
+  const bad = ['p','reel','reels','stories','explore','watch','shorts','profile.php','people','groups','pages','login','signup','home','search','hashtag','discover','foryou','following','live','music','video','channel'];
+  let h = '';
+  if (board === 'tiktok' || board === 'threads' || board === 'youtube') h = seg.find(x => x.startsWith('@')) || '';
+  if (!h && board === 'snapchat') h = seg[0] === 'add' ? (seg[1] || '') : (seg[0] || '');
+  if (!h && board === 'linkedin') h = (seg[0] === 'in' || seg[0] === 'company') ? (seg[1] || '') : '';
+  if (!h && board === 'youtube' && (seg[0] === 'c' || seg[0] === 'user')) h = seg[1] || '';
+  if (!h && seg.length && !bad.includes(seg[0].toLowerCase())) h = seg[0];
+  return h.replace(/^@/, '').trim();
+}
+function syncPrettyName(h) {
+  return h.replace(/[._-]+/g, ' ').replace(/\d+$/, '').trim().split(' ').filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+let _syncTimer = null, _syncLast = '';
+function syncFromLink() {
+  const raw = document.getElementById('bidLink').value.trim();
+  if (!raw || raw === _syncLast) return;
+  let u; try { u = new URL(raw.startsWith('http') ? raw : 'https://' + raw); } catch(e) { return; }
+  const host = u.hostname.replace(/^www\.|^m\./, '').toLowerCase();
+  if (!host.includes('.')) return;
+  _syncLast = raw;
+  const hit = SYNC_HOSTS.find(([b, d]) => host === d || host.endsWith('.' + d));
+  const board = hit ? hit[0] : '';
+  let handle = board ? syncHandleFrom(board, u) : '';
+  if (!board) handle = host.split('.')[0];
+  if (board) pickBoard(board);
+  const hEl = document.getElementById('bidHandle'), nEl = document.getElementById('bidderName');
+  if (handle && (!hEl.value.trim() || hEl.dataset.auto === '1')) { hEl.value = '@' + handle; hEl.dataset.auto = '1'; }
+  const nm = handle ? syncPrettyName(handle) : '';
+  if (nm && (!nEl.value.trim() || nEl.dataset.auto === '1')) { nEl.value = nm; nEl.dataset.auto = '1'; }
+  validateRestricted();
+  const note = document.getElementById('syncNote');
+  if (!board || !handle) { if (note) note.textContent = t('syncDone'); return; }
+  const svc = { tiktok:'tiktok', youtube:'youtube', twitter:'x', instagram:'instagram', facebook:'facebook', snapchat:'snapchat', linkedin:'linkedin', threads:'threads' }[board];
+  if (!svc || bidPic) { if (note) note.textContent = t('syncDone'); return; }
+  fetch('https://unavatar.io/' + svc + '/' + encodeURIComponent(handle) + '?fallback=false')
+    .then(r => { if (!r.ok) throw new Error('no'); return r.blob(); })
+    .then(blob => {
+      const img = new Image();
+      img.onload = () => {
+        const S = 96, c = document.createElement('canvas'); c.width = S; c.height = S;
+        const ctx = c.getContext('2d'); const sc = Math.max(S / img.width, S / img.height);
+        ctx.drawImage(img, (S - img.width * sc) / 2, (S - img.height * sc) / 2, img.width * sc, img.height * sc);
+        bidPic = c.toDataURL('image/jpeg', 0.72);
+        document.getElementById('picPrev').innerHTML = `<img src="${bidPic}" alt="Your profile picture preview" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid var(--goldline)">`;
+        if (note) note.textContent = t('syncDone');
+        URL.revokeObjectURL(img.src);
+      };
+      img.onerror = () => { if (note) note.textContent = t('syncPicFail'); };
+      img.src = URL.createObjectURL(blob);
+    })
+    .catch(() => { if (note) note.textContent = t('syncPicFail'); });
+}
+document.getElementById('bidLink').addEventListener('paste', () => setTimeout(syncFromLink, 60));
+document.getElementById('bidLink').addEventListener('input', () => { clearTimeout(_syncTimer); _syncTimer = setTimeout(syncFromLink, 700); });
+['bidHandle','bidderName'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { el.dataset.auto = ''; }); });
+
 let cardBusy = false;
 async function placeBidCard() {
   if (cardBusy) return;
