@@ -147,7 +147,11 @@
       <p class="sub" data-i18n="pinSub">Extra security — enter your PIN</p>
       <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" style="max-width:260px;margin:0 auto;text-align:center">
       <button class="btn" style="max-width:260px" onclick="unlockPin()" data-i18n="pinBtn">🔓 Unlock</button>
-      <div class="links" style="justify-content:center"><a onclick="doLogout()" data-i18n="pinLogout">Logout (different account)</a></div>
+      <div id="pinForgotBox" style="display:none;max-width:260px;margin:12px auto 0">
+        <input id="pinForgotPass" type="password" placeholder="Password" style="text-align:center">
+        <button class="btn ghost" onclick="forgotPin()" data-i18n="pinForgotBtn">Password se kholo, PIN band kar do</button>
+      </div>
+      <div class="links" style="justify-content:center"><a onclick="document.getElementById('pinForgotBox').style.display='block'" data-i18n="pinForgot">PIN bhool gaye?</a><a onclick="doLogout()" data-i18n="pinLogout">Logout (different account)</a></div>
     </div>
   </div>
 
@@ -310,7 +314,7 @@ en: {
   lkForgot:'Forgot password?', lkSetup:'First time? Create account', lkBack:'← Back to Login', fgBtn:'📧 Send Reset Link',
   fgNote:'A password reset link will be sent to this email. Click it to set a new password.', rcT:'🔑 Set a New Password',
   rcPassLbl:'New password (at least 8 characters)', rcBtn:'✅ Change Password', pinSub:'Extra security — enter your PIN',
-  pinBtn:'🔓 Unlock', pinLogout:'Logout (different account)', hdrSub:'Hidden dashboard — this link is not on the public site',
+  pinBtn:'🔓 Unlock', pinLogout:'Logout (different account)', pinForgot:'Forgot PIN?', pinForgotBtn:'Open with password, turn PIN off', pinOffDone:'✅ PIN lock turned off. You can turn it on again in Security.', hdrSub:'Hidden dashboard — this link is not on the public site',
   hPendL:'⏳ Pending (awaiting approval)', hTodayL:'📅 Today\'s claims', hVisL:'👀 Today\'s visitors', latestT:'🆕 Latest Claims',
   pendNote:'First <b>verify the TID</b> in your Easypaisa/Nayapay app, then press ✅ — the claim goes live instantly!',
   searchPh:'🔍 Search handle / challenger…', allBoards:'All Boards', exportBtn:'📥 CSV Export (for Excel)',
@@ -347,7 +351,7 @@ ru: {
   lkForgot:'Password bhool gaye?', lkSetup:'Pehli dafa? Account banao', lkBack:'← Wapas Login par', fgBtn:'📧 Reset Link Bhejo',
   fgNote:'Is email par password reset ka link jayega. Link par click karke naya password laga lena.', rcT:'🔑 Naya Password Lagao',
   rcPassLbl:'Naya Password (kam se kam 8 characters)', rcBtn:'✅ Password Badal Do', pinSub:'Extra security — apna PIN likho',
-  pinBtn:'🔓 Kholo', pinLogout:'Logout (doosra account)', hdrSub:'Hidden dashboard — iska link public site par nahi hai',
+  pinBtn:'🔓 Kholo', pinLogout:'Logout (doosra account)', pinForgot:'PIN bhool gaye?', pinForgotBtn:'Password se kholo, PIN band kar do', pinOffDone:'✅ PIN lock band ho gaya. Security me ja kar dobara on kar sakte ho.', hdrSub:'Hidden dashboard — iska link public site par nahi hai',
   hPendL:'⏳ Pending (approval baqi)', hTodayL:'📅 Aaj ke claims', hVisL:'👀 Aaj ke visitors', latestT:'🆕 Taza Tareen Claims',
   pendNote:'Pehle apne Easypaisa/Nayapay app me <b>TID verify</b> karo, phir ✅ dabao — claim foran live ho jayegi!',
   searchPh:'🔍 Handle / challenger dhundo…', allBoards:'Tamam Boards', exportBtn:'📥 CSV Export (Excel ke liye)',
@@ -601,7 +605,7 @@ function handleSession(session) {
   }
   authUser = session.user;
   if (WANT_RECOVERY) { showAuthMode('recovery'); return; }
-  const pinOn = store.get('trs_pin_on', '1') === '1';
+  const pinOn = store.get('trs_pin_on', '0') === '1';
   if (pinOn && store.get('trs_pin_ok_uid', '') !== authUser.id) {
     document.getElementById('authScreen').style.display = 'none';
     document.getElementById('dash').style.display = 'none';
@@ -611,11 +615,22 @@ function handleSession(session) {
   enterDash();
 }
 function unlockPin() {
-  if (document.getElementById('pin').value === store.get('trs_pin', '1234')) {
+  if (document.getElementById('pin').value.trim() === store.get('trs_pin', '1234')) {
     store.set('trs_pin_ok_uid', authUser ? authUser.id : 'x');
     document.getElementById('pin').value = '';
     enterDash();
   } else toast(t('wrongPin'));
+}
+async function forgotPin() {
+  const pw = document.getElementById('pinForgotPass').value;
+  if (!pw || !authUser) return toast(t('bothReq'));
+  const { error } = await supa.auth.signInWithPassword({ email: authUser.email, password: pw });
+  if (error) return toast(friendlyErr(error));
+  document.getElementById('pinForgotPass').value = '';
+  store.set('trs_pin_on', '0');
+  store.set('trs_pin_ok_uid', authUser.id);
+  toast(t('pinOffDone'));
+  enterDash();
 }
 function enterDash() {
   document.getElementById('authScreen').style.display = 'none';
@@ -626,7 +641,7 @@ function enterDash() {
     document.getElementById('secEmail').textContent = authUser.email;
     document.getElementById('secLastLogin').textContent = authUser.last_sign_in_at ? new Date(authUser.last_sign_in_at).toLocaleString('en-GB') : '—';
   }
-  document.getElementById('pinOnToggle').checked = store.get('trs_pin_on', '1') === '1';
+  document.getElementById('pinOnToggle').checked = store.get('trs_pin_on', '0') === '1';
   const bf = document.getElementById('liveBoard');
   if (bf.options.length <= 1) BOARDS.forEach(b => { const o = document.createElement('option'); o.value = b.id; o.textContent = b.name; bf.appendChild(o); });
   loadBids();
